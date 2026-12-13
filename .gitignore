@@ -1,0 +1,5 @@
+build/
+keys/
+*.jks
+*.idsig
+.tmp-tool-results/
