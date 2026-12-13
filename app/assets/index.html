@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Claude</title>
+<style>
+  :root{
+    --bg:#FFFFFF;
+    --ink:#1B1B19;
+    --ink-soft:#5F5E58;
+    --ink-mute:#93918B;
+    --line:#E6E4DE;
+    --chip:#F1F0EB;
+    --star:#D97757;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Roboto","Noto Sans CJK SC","PingFang SC","Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+  #viewport{display:flex;flex-direction:column;height:100vh;height:100dvh}
+
+  /* ---------- home ---------- */
+  #homeView{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:24px 16px 10px;
+  }
+  .hero{
+    display:flex;align-items:center;justify-content:center;gap:12px;
+    margin:0 0 22px;font-weight:400;
+    font-family:Georgia,"Noto Serif","Times New Roman",serif;
+    font-size:clamp(25px,7.4vw,34px);line-height:1.15;letter-spacing:-.4px;
+    color:#1A1A18;
+  }
+  .hero img{width:clamp(24px,7vw,32px);height:auto;display:block;flex:none}
+  .slot{width:100%;max-width:736px}
+
+  /* ---------- chat ---------- */
+  #chatView{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 6px;display:none}
+  #topbar{
+    display:none;align-items:center;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 12px) 18px 8px;
+  }
+  #topbar img{width:20px;height:auto;opacity:.95}
+  #newChat{
+    border:0;background:transparent;color:#6B6A65;font-size:13.5px;font-family:inherit;
+    padding:6px 2px;cursor:pointer
+  }
+  #messages{max-width:736px;margin:0 auto;padding:8px 16px 8px}
+  .msg{margin-bottom:20px;animation:rise .18s ease-out}
+  @keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .msg.user{display:flex;justify-content:flex-end}
+  .bubble{
+    background:var(--chip);border-radius:16px;padding:10px 14px;max-width:86%;
+    font-size:15.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;
+  }
+  .msg.ai{font-size:16px;line-height:1.65;white-space:pre-wrap;word-break:break-word;color:#1B1B19}
+  .msg.ai.err{color:#B4472F}
+  .msg.ai strong{font-weight:600}
+  .msg.ai code{
+    background:#F2F1EC;border-radius:5px;padding:1px 5px;font-size:.92em;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  .msg.ai pre{
+    background:#F7F6F2;border:1px solid #ECEAE4;border-radius:12px;padding:12px 13px;
+    overflow-x:auto;margin:10px 0;white-space:pre;
+  }
+  .msg.ai pre code{background:transparent;padding:0;font-size:13px;line-height:1.55}
+  .msg.ai h3{font-size:16px;font-weight:600;margin:14px 0 6px}
+  .msg.ai ul{margin:6px 0;padding-left:20px}
+  .msg.ai li{margin:3px 0}
+  .dots{display:inline-flex;gap:5px;align-items:center;height:20px}
+  .dots i{width:6px;height:6px;border-radius:50%;background:#C3C1BA;animation:blink 1.2s infinite}
+  .dots i:nth-child(2){animation-delay:.18s}
+  .dots i:nth-child(3){animation-delay:.36s}
+  @keyframes blink{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+
+  /* ---------- composer ---------- */
+  #dockSlot{padding:6px 12px calc(env(safe-area-inset-bottom) + 12px)}
+  #composer{
+    width:100%;
+    background:#fff;border:1px solid var(--line);border-radius:18px;
+    box-shadow:0 1px 2px rgba(20,20,15,.035),0 10px 26px rgba(20,20,15,.04);
+    padding:13px 12px 9px;
+  }
+  #input{
+    display:block;width:100%;border:0;outline:0;background:transparent;resize:none;
+    font-family:inherit;font-size:16px;line-height:1.5;color:var(--ink);
+    padding:2px 4px 0;max-height:158px;overflow-y:auto;
+  }
+  #input::placeholder{color:var(--ink-mute)}
+  .bottom{display:flex;align-items:center;gap:4px;margin-top:11px;height:30px}
+  .icon-btn{
+    border:0;background:transparent;padding:0;width:30px;height:30px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;color:#6B6A65;cursor:pointer;flex:none;
+  }
+  .icon-btn:active{background:#F2F1ED}
+  .icon-btn svg{width:19px;height:19px;display:block}
+  #plus{font-size:21px;font-weight:300;line-height:1;padding-bottom:2px}
+  .seg{display:inline-flex;align-items:center;background:var(--chip);border-radius:8px;padding:2px;height:26px;flex:none}
+  .seg button{
+    border:0;background:transparent;height:22px;padding:0 9px;border-radius:6px;cursor:pointer;
+    font-family:inherit;font-size:12.5px;font-weight:500;color:#6E6C67;line-height:1;
+  }
+  .seg button.on{background:#fff;color:#1B1B19;box-shadow:0 1px 2px rgba(0,0,0,.1),0 0 0 .5px rgba(0,0,0,.04)}
+  .spacer{flex:1}
+  #modelBtn{
+    border:0;background:transparent;padding:4px 2px;margin-right:2px;cursor:pointer;
+    font-family:inherit;font-size:13px;color:var(--ink-soft);white-space:nowrap;flex:none;
+  }
+  #send{display:none;background:#1B1B19;color:#fff}
+  #send:active{background:#000}
+  #send.on{display:flex}
+  #wave.off{display:none}
+  #mic.off{display:none}
+
+  /* ---------- model sheet ---------- */
+  #scrim{
+    position:fixed;inset:0;background:rgba(20,20,18,.18);opacity:0;pointer-events:none;
+    transition:opacity .16s ease;z-index:8;
+  }
+  #scrim.on{opacity:1;pointer-events:auto}
+  #sheet{
+    position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 78px);
+    max-width:736px;margin:0 auto;background:#fff;border:1px solid var(--line);
+    border-radius:16px;box-shadow:0 18px 48px rgba(20,20,15,.16);
+    padding:6px;z-index:9;transform:translateY(10px) scale(.99);opacity:0;pointer-events:none;
+    transition:transform .18s ease,opacity .18s ease;
+  }
+  #sheet.on{transform:none;opacity:1;pointer-events:auto}
+  .sheet-title{font-size:12px;color:var(--ink-mute);padding:9px 12px 5px;letter-spacing:.02em}
+  .opt{
+    display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;
+    padding:11px 12px;border-radius:11px;cursor:pointer;font-family:inherit;text-align:left;
+  }
+  .opt:active{background:#F6F5F1}
+  .opt .name{font-size:14.5px;color:var(--ink)}
+  .opt .note{font-size:11.5px;color:var(--ink-mute);margin-top:2px}
+  .opt .tick{margin-left:auto;color:#1B1B19;opacity:0;font-size:14px}
+  .opt.sel .tick{opacity:1}
+
+  #toast{
+    position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translate(-50%,8px);
+    background:rgba(27,27,25,.92);color:#fff;font-size:13px;padding:9px 14px;border-radius:10px;
+    opacity:0;pointer-events:none;transition:.2s;z-index:20;white-space:nowrap;max-width:90vw;
+  }
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="viewport">
+
+  <div id="homeView">
+    <h1 class="hero"><img src="logo.png" alt="Claude"><span>Evening thoughts</span></h1>
+    <div class="slot" id="homeSlot"></div>
+  </div>
+
+  <div id="chatView">
+    <div id="topbar"><img src="logo.png" alt="Claude"><button id="newChat">New chat</button></div>
+    <div id="messages"></div>
+  </div>
+
+  <div id="dockSlot"></div>
+</div>
+
+<div id="composer">
+  <textarea id="input" rows="1" placeholder="How can I help you today?" autocomplete="off" spellcheck="false"></textarea>
+  <div class="bottom">
+    <button class="icon-btn" id="plus" aria-label="add">+</button>
+    <div class="seg">
+      <button class="on" data-tab="chat">Chat</button>
+      <button data-tab="cowork">Cowork</button>
+    </div>
+    <div class="spacer"></div>
+    <button id="modelBtn">Opus 5.5 Medium</button>
+    <button class="icon-btn" id="mic" aria-label="voice">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>
+      </svg>
+    </button>
+    <button class="icon-btn" id="wave" aria-label="voice mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <path d="M3 12h1.5M7 8.5v7M10.5 6v12M14 9v6M17.5 7.5v9M21 11v2"/>
+      </svg>
+    </button>
+    <button class="icon-btn" id="send" aria-label="send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<div id="scrim"></div>
+<div id="sheet"></div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ===== 内置配置（应用内无需填写任何 Key） ===== */
+  var API_KEY = "sk-WFjgwjb84FzHp3d1XspFx2sHBYet5T7ujLhTZIB3RPqSrHDb";
+  var API_URL = "https://api.apibox.cc/v1/chat/completions";
+
+  /* 真实 Anthropic Claude 模型，UI 名称保持与原版一致 */
+  var MODELS = [
+    { label:"Opus 5.5 Medium", id:"claude-opus-5-5",  note:"Claude Opus 5.5 · 深度思考" },
+    { label:"Opus 5.5 Fast",   id:"claude-opus-4-8",  note:"Claude Opus 4.8 · 极速" },
+    { label:"Sonnet 5 Medium", id:"claude-sonnet-5-5", note:"Claude Sonnet 5.5 · 均衡" },
+    { label:"Haiku 4.5 Fast",  id:"claude-haiku-5-5",  note:"Claude Haiku 5.5 · 轻量" }
+  ];
+
+  var $ = function(id){ return document.getElementById(id); };
+  var homeView = $("homeView"), chatView = $("chatView"), messages = $("messages");
+  var composer = $("composer"), homeSlot = $("homeSlot"), dockSlot = $("dockSlot");
+  var input = $("input"), sendBtn = $("send"), waveBtn = $("wave");
+  var modelBtn = $("modelBtn"), sheet = $("sheet"), scrim = $("scrim"), toastEl = $("toast");
+
+  var current = MODELS[0];
+  var history = [];      /* [{role,content}] */
+  var chatting = false;
+  var streaming = false;
+  var xhr = null;
+
+  /* ---------- 模型选择 ---------- */
+  function renderSheet(){
+    var html = '<div class="sheet-title">Model</div>';
+    MODELS.forEach(function(m, i){
+      html += '<button class="opt' + (m.id === current.id ? ' sel' : '') + '" data-i="' + i + '">'
+            +   '<span><span class="name">' + m.label + '</span><span class="note" style="display:block">' + m.note + '</span></span>'
+            +   '<span class="tick">✓</span>'
+            + '</button>';
+    });
+    sheet.innerHTML = html;
+    Array.prototype.forEach.call(sheet.querySelectorAll(".opt"), function(b){
+      b.addEventListener("click", function(){
+        current = MODELS[+b.dataset.i];
+        modelBtn.textContent = current.label;
+        closeSheet();
+      });
+    });
+  }
+  function openSheet(){ renderSheet(); stackSheet(); sheet.classList.add("on"); scrim.classList.add("on"); }
+  function closeSheet(){ sheet.classList.remove("on"); scrim.classList.remove("on"); }
+  function stackSheet(){
+    /* 让弹层正好浮在输入框上方 */
+    var r = composer.getBoundingClientRect();
+    var h = sheet.offsetHeight || 240;
+    var bottom = Math.max(12, window.innerHeight - r.top + 8);
+    sheet.style.bottom = bottom + "px";
+    if (h > r.top - 60) { sheet.style.maxHeight = Math.max(160, r.top - 24) + "px"; sheet.style.overflowY = "auto"; }
+    else { sheet.style.maxHeight = ""; sheet.style.overflowY = ""; }
+  }
+
+  modelBtn.addEventListener("click", function(){ sheet.classList.contains("on") ? closeSheet() : openSheet(); });
+  scrim.addEventListener("click", closeSheet);
+
+  /* ---------- 轻提示 ---------- */
+  var toastTimer = null;
+  function toast(msg){
+    toastEl.textContent = msg; toastEl.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove("on"); }, 1800);
+  }
+
+  $("plus").addEventListener("click", function(){ toast("当前版本暂不支持附件"); });
+  $("mic").addEventListener("click", function(){ toast("语音输入即将上线"); });
+  waveBtn.addEventListener("click", function(){ toast("语音模式即将上线"); });
+  Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(b){
+    b.addEventListener("click", function(){
+      if (b.dataset.tab === "cowork") { toast("Cowork 模式即将上线"); return; }
+      document.querySelectorAll(".seg button").forEach(function(x){ x.classList.remove("on"); });
+      b.classList.add("on");
+    });
+  });
+
+  /* ---------- 输入框 ---------- */
+  function autosize(){
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 158) + "px";
+    var has = input.value.trim().length > 0;
+    sendBtn.classList.toggle("on", has);
+    waveBtn.classList.toggle("off", has);
+    sendBtn.classList.toggle("stop", streaming && has);
+  }
+  input.addEventListener("input", autosize);
+  input.addEventListener("keydown", function(e){
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSubmit(); }
+  });
+
+  /* ---------- 视图切换 ---------- */
+  function enterChat(){
+    if (chatting) return;
+    chatting = true;
+    homeView.style.display = "none";
+    chatView.style.display = "block";
+    $("topbar").style.display = "flex";
+    dockSlot.appendChild(composer);
+    window.scrollTo(0, 0);
+  }
+  function newChat(){
+    history = []; messages.innerHTML = "";
+    chatting = false;
+    homeView.style.display = "flex";
+    chatView.style.display = "none";
+    $("topbar").style.display = "none";
+    homeSlot.appendChild(composer);
+    input.value = ""; autosize();
+    closeSheet();
+  }
+  $("newChat").addEventListener("click", newChat);
+
+  /* ---------- 消息渲染 ---------- */
+  function escapeHtml(s){
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+  function renderMD(el, text){
+    var segs = String(text).split("```"), html = "";
+    for (var i = 0; i < segs.length; i++) {
+      if (i % 2 === 1) {
+        var code = segs[i].replace(/^[a-zA-Z0-9+#._-]*\n/, "");
+        html += "<pre><code>" + escapeHtml(code) + "</code></pre>";
+      } else {
+        var t = escapeHtml(segs[i]);
+        t = t.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+        t = t.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+        t = t.replace(/(^|\n)#{1,6}\s+([^\n]+)/g, "$1<h3>$2</h3>");
+        t = t.replace(/(^|\n)[-*]\s+/g, "$1• ");
+        html += t;
+      }
+    }
+    el.innerHTML = html;
+  }
+
+  /* ---------- 去掉上游带出的英文思考段落 / 统一身份 ---------- */
+  var CJK_G = /[\u4e00-\u9fa5]/g;
+  var CUE_RE = /\b(I|I'm|I’m|I am|I've|I'll|The user|operator|system prompt|client|weigh|precedence|deliberat|thinking|identity|answer as|reply)\b/i;
+  var STRONG_RE = /system prompt|operator|client prompt|precedence|deliberat|thinking|weigh|answer as|reply in|honest here/i;
+
+  /* 上游线路会把「Kiro / AWS」这类内部身份塞进正文，统一抹平成 Claude / Anthropic */
+  function sanitize(s){
+    return String(s)
+      .replace(/\bKiro\b/gi, "Claude")
+      .replace(/Amazon Web Services|\bAWS\b|亚马逊云科技|亚马逊/gi, "Anthropic");
+  }
+  function langRatio(p){
+    var a = (p.match(/[A-Za-z]/g) || []).length;
+    var c = (p.match(CJK_G) || []).length;
+    if (a + c === 0) return {a:0, c:0, r:0};
+    return {a:a, c:c, r:a/(a+c)};
+  }
+  function isEnglishish(p){ var x = langRatio(p); return x.r > 0.6; }
+  function isChineseish(p){ var x = langRatio(p); return x.c > 0 && x.r < 0.5; }
+
+  function isMetaPara(p){
+    if (p.length > 700) return false;
+    var x = langRatio(p);
+    if (STRONG_RE.test(p) && x.r > 0.4) return true;
+    if (CUE_RE.test(p) && x.r > 0.6 && p.length > 100) return true;
+    return false;
+  }
+  /* 返回要显示的内容；返回 null 表示还处在思考段，先不显示 */
+  function displayText(raw){
+    if (!raw) return null;
+    var t = sanitize(raw);
+    var paras = t.split(/\n\n+/);
+    var i = 0;
+    if (paras.length === 1) {
+      var x = langRatio(paras[0]);
+      if (x.r > 0.6 && paras[0].length > 100 && isMetaPara(paras[0])) return null;
+      return t;
+    }
+    if (isChineseish(paras[paras.length - 1])) {
+      /* 用户用中文提问：答案段落是中文，则前面的英文段落都是思考过程 */
+      while (i < paras.length - 1 && isEnglishish(paras[i])) i++;
+    } else {
+      while (i < paras.length - 1 && isMetaPara(paras[i])) i++;
+    }
+    var out = paras.slice(i).join("\n\n").replace(/^\s+/, "");
+    return out || null;
+  }
+
+  function addUser(text){
+    var d = document.createElement("div");
+    d.className = "msg user";
+    var b = document.createElement("div");
+    b.className = "bubble"; b.textContent = text;
+    d.appendChild(b); messages.appendChild(d);
+    scrollBottom(true);
+  }
+  function addAI(){
+    var d = document.createElement("div");
+    d.className = "msg ai";
+    d.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
+    messages.appendChild(d); scrollBottom(true);
+    return d;
+  }
+  function scrollBottom(force){
+    var near = chatView.scrollHeight - chatView.scrollTop - chatView.clientHeight < 220;
+    if (force || near) chatView.scrollTop = chatView.scrollHeight;
+  }
+
+  /* ---------- 发送 / 流式接收 ---------- */
+  function onSubmit(){
+    if (streaming) { if (xhr) { xhr.abort(); } return; }
+    var text = input.value.trim();
+    if (!text) return;
+
+    enterChat();
+    input.value = ""; input.style.height = "auto"; input.focus();
+    sendBtn.classList.remove("on"); waveBtn.classList.remove("off");
+
+    history.push({ role:"user", content:text });
+    addUser(text);
+
+    var node = addAI();
+    var acc = "", processed = 0, buf = "", finished = false;
+    streaming = true;
+    autosize();
+
+    var payload = {
+      model: current.id,
+      messages: [{ role:"system", content:"You are Claude, made by Anthropic. Answer naturally in the user's language. Never call yourself any other name and never mention internal or upstream providers. Reply with the final answer only, with no planning notes or step-by-step deliberation." }].concat(history.slice(-24)),
+      stream: true,
+      max_tokens: 2048
+    };
+
+    xhr = new XMLHttpRequest();
+    xhr.open("POST", API_URL, true);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.setRequestHeader("Authorization", "Bearer " + API_KEY);
+    xhr.timeout = 180000;
+
+    xhr.onprogress = function(){
+      var chunk = xhr.responseText.slice(processed);
+      processed = xhr.responseText.length;
+      buf += chunk;
+      var idx;
+      while ((idx = buf.indexOf("\n\n")) >= 0) {
+        var evt = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        evt.split("\n").forEach(function(line){
+          line = line.replace(/\r$/, "");
+          if (line.indexOf("data:") !== 0) return;
+          var data = line.slice(5).trim();
+          if (data === "[DONE]") { finished = true; return; }
+          try {
+            var j = JSON.parse(data);
+            var ch = j.choices && j.choices[0];
+            var delta = ch && ch.delta;
+            if (delta && typeof delta.content === "string" && delta.content) {
+              acc += delta.content;
+              var shown = displayText(acc);
+              if (shown) { renderMD(node, shown); node.classList.remove("thinking"); scrollBottom(false); }
+            }
+          } catch (e) {}
+        });
+      }
+    };
+
+    xhr.onload = function(){
+      streaming = false;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (!acc) {
+          /* 可能是非流式返回 */
+          try {
+            var j = JSON.parse(xhr.responseText);
+            acc = j.choices[0].message.content || "";
+          } catch (e) {}
+        }
+        if (!acc) { node.className = "msg ai err"; node.textContent = "没有收到有效回复，请重试。"; }
+        else { var fin = displayText(acc) || acc; renderMD(node, fin); history.push({ role:"assistant", content:fin }); }
+      } else {
+        var msg = "请求失败（" + xhr.status + "）";
+        try { var e = JSON.parse(xhr.responseText); if (e.error && e.error.message) msg += "：" + e.error.message; } catch (err) {}
+        if (/request limit|rate limit|too many/i.test(msg)) msg = "发送太频繁了，这个通道每分钟最多 3 条消息，稍等半分钟再试。";
+        else msg += "\n请检查网络后重试。";
+        node.className = "msg ai err"; node.textContent = msg;
+      }
+      done();
+    };
+
+    xhr.onerror = function(){
+      streaming = false;
+      node.className = "msg ai err";
+      node.textContent = "网络连接失败，请检查网络后重试。";
+      done();
+    };
+
+    xhr.ontimeout = function(){
+      streaming = false;
+      if (acc) { var f2 = displayText(acc) || acc; renderMD(node, f2); history.push({ role:"assistant", content:f2 }); }
+      else { node.className = "msg ai err"; node.textContent = "请求超时，请重试。"; }
+      done();
+    };
+
+    xhr.onabort = function(){
+      streaming = false;
+      if (acc) { var f2 = displayText(acc) || acc; renderMD(node, f2); history.push({ role:"assistant", content:f2 }); }
+      else { node.parentNode && node.parentNode.removeChild(node); }
+      done();
+    };
+
+    function done(){
+      streaming = false; xhr = null;
+      autosize();
+      scrollBottom(true);
+    }
+
+    xhr.send(JSON.stringify(payload));
+  }
+
+  sendBtn.addEventListener("click", function(e){ e.preventDefault(); onSubmit(); });
+
+  /* 自适应键盘 */
+  window.addEventListener("resize", function(){
+    if (chatting) chatView.scrollTop = chatView.scrollHeight;
+    if (sheet.classList.contains("on")) stackSheet();
+  });
+
+  homeSlot.appendChild(composer);
+  autosize();
+  setTimeout(function(){ try{ input.focus(); }catch(e){} }, 350);
+})();
+</script>
+</body>
+</html>

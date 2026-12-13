@@ -1,0 +1,53 @@
+name: build-and-release
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Install Pillow
+        run: python3 -m pip install --quiet pillow
+
+      - name: Build signed APK
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Claude v1.0.0（Android）
+          body: |
+            **Claude 安卓版 v1.0.0**
+
+            - 仅支持 Android（Android 6.0 及以上），**不支持 iOS**
+            - 主界面 1:1 复刻，无需配置任何 API Key，安装后直接对话
+            - 对话默认走 Opus 5.5 Medium，点击输入框右下角可切换模型
+            - 支持流式回复（逐字输出）与多轮上下文
+
+            下载下方 `Claude-v1.0.apk` 安装即可；首次安装请在系统设置中允许「安装未知来源应用」。
+          files: Claude-v1.0.apk
+          draft: false
+          prerelease: false
