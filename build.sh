@@ -12,7 +12,7 @@ PLATFORM="$SDK/platforms/android-34/android.jar"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SRC="$ROOT/app/src/main"
 OUT="$ROOT/build"
-NAME="Claude-v1.2.apk"
+NAME="Claude-v1.3.apk"
 
 AAPT2="$BT/aapt2"
 ZIPALIGN="$BT/zipalign"
@@ -35,8 +35,8 @@ echo "==> aapt2 link"
   --java "$OUT/gen" \
   --min-sdk-version 21 \
   --target-sdk-version 34 \
-  --version-code 3 \
-  --version-name 1.2 \
+  --version-code 4 \
+  --version-name 1.3 \
   --auto-add-overlay \
   "$OUT/res/resources.zip"
 
